@@ -6,16 +6,12 @@ reads. The node still takes the transactions, and the proof server still proves 
 
 ## Install
 
-Not published yet. Build a package file from this repository and install it next to the published SDK, which it leaves
-unchanged:
+It is not on npm: each version is a file of a
+[release](https://github.com/midnight-experiments/midnight-wallet/releases). Install it next to the published SDK, which
+it leaves unchanged:
 
 ```bash
-yarn install
-yarn turbo run dist:publish --filter=@midnightntwrk/wallet-sdk-umbradb-sync
-(cd packages/umbradb-sync && npm pack)
-
-# in your own project
-npm install <this repository>/packages/umbradb-sync/midnightntwrk-wallet-sdk-umbradb-sync-0.0.1.tgz @midnightntwrk/wallet-sdk
+npm install @midnightntwrk/wallet-sdk https://github.com/midnight-experiments/midnight-wallet/releases/download/umbradb-sync-0.0.2/midnightntwrk-wallet-sdk-umbradb-sync-0.0.2.tgz
 ```
 
 ## Usage

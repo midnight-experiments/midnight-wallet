@@ -1,6 +1,6 @@
 {
   "name": "@midnightntwrk/wallet-sdk-umbradb-sync",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Syncs the unshielded, shielded and Dust wallets of the Midnight Wallet SDK from an UmbraDB server",
   "type": "module",
@@ -11,7 +11,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/midnightntwrk/midnight-wallet.git",
+    "url": "git+https://github.com/midnight-experiments/midnight-wallet.git",
     "directory": "packages/umbradb-sync"
   },
   "files": [
