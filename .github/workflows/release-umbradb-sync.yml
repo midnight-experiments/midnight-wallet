@@ -19,6 +19,7 @@ concurrency:
 
 env:
   PACKAGE: '@midnightntwrk/wallet-sdk-umbradb-sync'
+  WALLET_SDK: '2.0.1' # the version the package is for
 
 jobs:
   package:
@@ -111,6 +112,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           FILE=$(basename release/*.tgz)
-          NOTES="Install it with \`npm install @midnightntwrk/wallet-sdk $GITHUB_SERVER_URL/$GH_REPO/releases/download/$TAG/$FILE\`"
+          NOTES="Install it with \`npm install @midnightntwrk/wallet-sdk@$WALLET_SDK $GITHUB_SERVER_URL/$GH_REPO/releases/download/$TAG/$FILE\`"
           case "$TAG" in umbradb-sync-*-*) PRE=--prerelease ;; *) PRE= ;; esac
-          gh release create "$TAG" "release/$FILE" --verify-tag --title "umbradb-sync ${TAG#umbradb-sync-}" --notes "$NOTES" $PRE
+          gh release create "$TAG" "release/$FILE" --verify-tag --title "umbradb-sync ${TAG#umbradb-sync-} for Wallet SDK $WALLET_SDK" --notes "$NOTES" $PRE

@@ -92,26 +92,18 @@ export type IndexerClientConnection = {
   bufferSize?: number;
   /** In-flight count at which the disposed WS subscription is reopened. Default: 100. */
   resumeThreshold?: number;
-  /**
-   * How long, in milliseconds, an event subscription that is behind may deliver nothing before it is given up on and
-   * reopened. Default: 30000.
-   */
-  stallTimeout?: number;
 };
 
 export type BatchUpdatesConfig = {
   /**
-   * Number of events at which a batch is emitted. A batch is emitted as soon as it holds `size` events or more, and
-   * holds only whole transactions, so it can exceed `size` by the rest of the transaction that filled it.
+   * Maximum number of events to collect into a single batch before emitting.
    *
    * @default 10
    */
   readonly size?: number;
   /**
-   * Time in milliseconds to wait for a full batch before emitting a partial one — lower values mean more responsive
-   * (but smaller) batches when events arrive slowly. A batch ends only between transactions, so a transaction is held
-   * past the timeout until it is known whole: once the next transaction's first event has arrived, or once it reaches
-   * the last event the indexer holds.
+   * Maximum time in milliseconds to wait for a full batch before emitting a partial one. Controls the `groupedWithin`
+   * timeout — lower values mean more responsive (but smaller) batches when events arrive slowly.
    *
    * @default 1
    */
@@ -152,22 +144,6 @@ export const mergeShieldedSections = (existing: ShieldedSection, incoming: Shiel
   receivedCoins: EArray.unionWith(existing.receivedCoins, incoming.receivedCoins, coinEquals),
   spentCoins: EArray.unionWith(existing.spentCoins, incoming.spentCoins, coinEquals),
 });
-
-/**
- * One transaction's shielded section, as the wallet owes it to its transaction history until it is written.
- *
- * @remarks
- *   Plain data, with no ledger types in it, so that the wallet can keep it in its snapshot and carry it across the v9
- *   hand-over. `shielded` is the section the wallet writes under `hash`, as `gotFinalized` records it.
- */
-export const HistoryChangeSchema = Schema.Struct({
-  hash: Schema.String,
-  protocolVersion: Schema.Number,
-  shielded: ShieldedSectionSchema,
-});
-
-/** One transaction's shielded section the wallet owes its transaction history. See {@link HistoryChangeSchema}. */
-export type HistoryChange = Schema.Schema.Type<typeof HistoryChangeSchema>;
 
 /**
  * Shielded entry schema. Extends the common entry shape with an optional `shielded` section. Tightening — required

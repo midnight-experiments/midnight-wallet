@@ -137,9 +137,10 @@ const empty = CoreWallet.withProtocolVersion(
   CoreWallet.init(publicKey, 'undeployed'),
   ProtocolVersion.V9NativeForkVersion,
 );
-const capability = Sync.makeDefaultSyncCapability({ indexerClientConnection: indexerPlaceholder }, () => {
-  throw new Error('the default capability asks for no context');
-});
+/** The capability writes each transaction to the history as well, which is not looked at here. */
+const capability = Sync.makeDefaultSyncCapability({ indexerClientConnection: indexerPlaceholder }, () => ({
+  transactionHistoryService: { put: () => Effect.void },
+}));
 
 /** The updates up to a transaction's, then the stream is let go. */
 const untilTransaction = async (

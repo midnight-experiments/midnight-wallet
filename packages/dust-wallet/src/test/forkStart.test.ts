@@ -324,7 +324,6 @@ describe('a dust wallet that skips the ledger-v8 dust history', () => {
             networkId,
             protocolVersion: v9Version,
             appliedIndex: lastV8Id,
-            owedHashes: [],
           }),
         );
 

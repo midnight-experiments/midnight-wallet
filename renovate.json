@@ -5,9 +5,7 @@
     "enabled": true
   },
   "extends": ["config:best-practices", "schedule:weekly", ":disableRateLimiting"],
-  "dependencyDashboard": {
-    "enabled": true
-  },
+  "dependencyDashboard": true,
   "semanticCommits": "enabled",
   "rebaseWhen": "conflicted",
   "minimumReleaseAge": "7 days",

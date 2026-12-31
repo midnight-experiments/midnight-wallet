@@ -67,16 +67,16 @@
     }
   },
   "devDependencies": {
-    "@effect/cluster": "0.60.5",
-    "@effect/experimental": "0.61.3",
-    "@effect/platform": "0.97.4",
-    "@effect/platform-node": "0.108.4",
-    "@effect/rpc": "0.76.4",
-    "@effect/sql": "0.52.2",
+    "@effect/cluster": "0.60.2",
+    "@effect/experimental": "0.61.1",
+    "@effect/platform": "0.97.2",
+    "@effect/platform-node": "0.108.2",
+    "@effect/rpc": "0.76.2",
+    "@effect/sql": "0.52.1",
     "@effect/workflow": "0.19.1",
     "@midnightntwrk/ledger-v9": "1.0.2",
     "@midnightntwrk/wallet-sdk-prover-client": "^2.0.1",
-    "tar-stream": "3.3.0",
+    "tar-stream": "3.2.2",
     "testcontainers": "11.14.0",
     "tsx": "4.23.15"
   },

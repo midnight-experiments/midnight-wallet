@@ -61,7 +61,7 @@ const FORMAT = 1;
 const DIGEST_BYTES = 32;
 const HEADER_AT = MAGIC.length + 8 + DIGEST_BYTES;
 /** This package, as a value it writes names it. */
-export const WRITTEN_BY = '@midnightntwrk/wallet-sdk-umbradb-sync@0.0.2';
+export const WRITTEN_BY = '@midnightntwrk/wallet-sdk-umbradb-sync@0.0.3';
 
 const AreaSchema = Schema.Struct({
   genesis: Schema.String,
