@@ -1,6 +1,6 @@
 {
   "name": "@midnightntwrk/wallet-sdk-umbradb-sync",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Syncs the unshielded, shielded and Dust wallets of the Midnight Wallet SDK from an UmbraDB server",
   "type": "module",
