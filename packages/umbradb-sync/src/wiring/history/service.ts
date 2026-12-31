@@ -31,8 +31,10 @@ export const shieldedHistoryService = (
   const sdk = ShieldedHistory.makeDefaultTransactionHistoryService(configuration, () => undefined);
   return {
     ...sdk,
-    write: (change, details) =>
-      (sdk.write?.(change, details) ?? Effect.void).pipe(Effect.tap(() => directory.written(change.hash))),
+    put: (changes, details, protocolVersion) =>
+      sdk
+        .put(changes, details, protocolVersion)
+        .pipe(Effect.tap(() => Effect.sync(() => directory.written(changes.source)))),
     getTransactionDetails: (hash) =>
       Effect.suspend(() => {
         const details = directory.details(hash);
@@ -51,8 +53,10 @@ export const dustHistoryService = (
   const sdk = DustHistory.makeDefaultTransactionHistoryService(configuration, () => undefined);
   return {
     ...sdk,
-    write: (change, details) =>
-      (sdk.write?.(change, details) ?? Effect.void).pipe(Effect.tap(() => directory.written(change.hash))),
+    put: (changes, details, protocolVersion) =>
+      sdk
+        .put(changes, details, protocolVersion)
+        .pipe(Effect.tap(() => Effect.sync(() => directory.written(changes.source)))),
     getTransactionDetails: (hash) =>
       Effect.suspend(() => {
         const details = directory.details(hash);

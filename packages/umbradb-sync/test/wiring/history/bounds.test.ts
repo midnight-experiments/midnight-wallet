@@ -10,13 +10,17 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-import type { UnprovenTransaction } from '@midnightntwrk/ledger-v9';
+import { DustStateChanges, type UnprovenTransaction, ZswapStateChanges } from '@midnightntwrk/ledger-v9';
 import type { CoreWallet } from '@midnightntwrk/wallet-sdk-shielded/v2';
+import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 import { BuiltSpends } from '../../../src/wiring/history/built-spends.js';
 import { dayOfEntry } from '../../../src/wiring/history/days.js';
 import { type DirectoryEntry, TransactionDirectory } from '../../../src/wiring/history/directory.js';
+import { dustHistoryService, shieldedHistoryService } from '../../../src/wiring/history/service.js';
 import { ShieldedReservations } from '../../../src/wiring/shielded/reservations.js';
+import { hash32 } from '../../standin/index.js';
+import { configurationOf, newStorage } from '../support/wallets.js';
 
 const entry = (hash: string): DirectoryEntry => ({
   hash,
@@ -62,6 +66,41 @@ describe('the transaction directory', () => {
     const directory = new TransactionDirectory([entry('a'), entry('b')]);
     expect(directory.entriesOf(['b', 'unknown'])).toEqual([entry('b')]);
   });
+});
+
+describe('the history of more transactions than the directory keeps', () => {
+  const services = {
+    shielded: (directory: TransactionDirectory, storage: ReturnType<typeof newStorage>) => {
+      const service = shieldedHistoryService(configurationOf(storage), directory);
+      return (hash: string) =>
+        service
+          .getTransactionDetails(hash)
+          .pipe(Effect.flatMap((details) => service.put(new ZswapStateChanges(hash, [], []), details, 9)));
+    },
+    Dust: (directory: TransactionDirectory, storage: ReturnType<typeof newStorage>) => {
+      const service = dustHistoryService(configurationOf(storage), directory);
+      return (hash: string) =>
+        service
+          .getTransactionDetails(hash)
+          .pipe(Effect.flatMap((details) => service.put(new DustStateChanges(hash, [], []), details, 9)));
+    },
+  };
+
+  it.each(['shielded', 'Dust'] as const)(
+    'should go on in the %s part, as each written one makes room',
+    async (part) => {
+      const directory = new TransactionDirectory([], 3);
+      const storage = newStorage();
+      const write = services[part](directory, storage);
+      for (const label of ['a', 'b', 'c', 'd']) {
+        expect(directory.room).toBeGreaterThan(0);
+        directory.add(entry(hash32(label)));
+        await Effect.runPromise(write(hash32(label)));
+      }
+      expect(directory.room).toBe(3);
+      expect((await storage.getAll()).map(({ hash }) => hash).sort()).toEqual(['a', 'b', 'c', 'd'].map(hash32).sort());
+    },
+  );
 });
 
 describe('the Dust spends remembered', () => {
