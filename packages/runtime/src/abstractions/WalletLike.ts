@@ -90,9 +90,6 @@ export interface WalletLike<TVariants extends AnyVersionedVariantArray> {
   /** A stream of state changes over any amount of time that have been processed by the wallet. */
   readonly rawState: Observable<RuntimeState<TVariants>>;
 
-  /**
-   * Stops the wallet: its sync, then the running variant, waiting for whatever the variant's own scope holds open.
-   * Every call made while the wallet is stopping resolves only once it has stopped.
-   */
+  /** Stops the wallet */
   stop(): Promise<void>;
 }

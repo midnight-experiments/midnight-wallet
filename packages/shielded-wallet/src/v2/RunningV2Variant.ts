@@ -40,7 +40,6 @@ import { type CoinsAndBalancesCapability } from './CoinsAndBalances.js';
 import { type KeysCapability } from './Keys.js';
 import { type CoinSelection } from '@midnightntwrk/wallet-sdk-capabilities';
 import { type CoreWallet } from './CoreWallet.js';
-import { oweHistory, toHistoryChange } from './HistoryDrain.js';
 import { type TransactionHistoryService } from './TransactionHistory.js';
 
 const progress = (state: CoreWallet): StateChange.StateChange<CoreWallet>[] => {
@@ -98,8 +97,6 @@ export declare namespace RunningV2Variant {
     keysCapability: KeysCapability<CoreWallet>;
     coinSelection: CoinSelection<ledger.QualifiedShieldedCoinInfo>;
     transactionHistoryService: TransactionHistoryService;
-    /** How long after an owed entry first fails it is retried quickly; 10 minutes when left out. */
-    transactionDetailsRetryWindow?: Duration.DurationInput;
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export type AnyContext = Context<any, any, any, any>;
@@ -144,6 +141,10 @@ export class RunningV2Variant<TSerialized, TSyncUpdate, TTransaction, TStartAux>
   readonly #scope: Scope.Scope;
   readonly #context: Variant.VariantContext<CoreWallet>;
   readonly #v2Context: RunningV2Variant.Context<TSerialized, TSyncUpdate, TTransaction, TStartAux>;
+  // Variant-wide cap on concurrent tx-history lookups. Each sync batch forks its own fan-out fiber, so a per-batch
+  // `concurrency` limit alone would let in-flight indexer queries grow with the number of live batches while their
+  // lookups retry through the indexer-lag window. Every lookup acquires a permit here, making the cap global.
+  readonly #txHistoryPermits = Effect.makeSemaphore(8).pipe(Effect.runSync);
 
   readonly state: Stream.Stream<StateChange.StateChange<CoreWallet>, WalletRuntimeError>;
 
@@ -194,26 +195,20 @@ export class RunningV2Variant<TSerialized, TSyncUpdate, TTransaction, TStartAux>
   }
 
   startSync(startAux: TStartAux): Stream.Stream<void, WalletError, Scope.Scope> {
-    const { stateRef, activationRange } = this.#context;
-    const { syncService, syncCapability } = this.#v2Context;
-
     return pipe(
-      SubscriptionRef.get(stateRef),
+      SubscriptionRef.get(this.#context.stateRef),
       Stream.fromEffect,
-      Stream.flatMap((state) => syncService.updates(state, startAux)),
+      Stream.flatMap((state) => this.#v2Context.syncService.updates(state, startAux)),
       Stream.mapEffect((update) =>
-        // Applying an update and owing the history of the transactions it applied are one state change, so no state,
-        // and no snapshot taken of one, has applied a transaction it has neither written to its history nor still owes.
-        // The variant's history drainer writes what is owed.
-        SubscriptionRef.modifyEffect(stateRef, (state) =>
+        SubscriptionRef.modifyEffect(this.#context.stateRef, (state) =>
           Effect.try({
             try: () => {
-              const [applied, { changes, protocolVersion }] = syncCapability.applyUpdate(
+              const [newState, changesResult] = this.#v2Context.syncCapability.applyUpdate(
                 state,
                 update,
-                activationRange,
+                this.#context.activationRange,
               );
-              return [undefined, oweHistory(applied, changes.map(toHistoryChange(protocolVersion)))] as const;
+              return [changesResult, newState] as const;
             },
             catch: (err) =>
               new OtherWalletError({
@@ -221,6 +216,43 @@ export class RunningV2Variant<TSerialized, TSyncUpdate, TTransaction, TStartAux>
                 cause: err,
               }),
           }),
+        ).pipe(
+          Effect.flatMap(({ changes, protocolVersion }) =>
+            // Skip the tx-history fork entirely when there are no changes.
+            // Forking unconditionally allocates a fiber per apply call (one
+            // for every batch the sync emits, even the all-progress ones),
+            // which adds up fast during catch-up.
+            changes.length === 0
+              ? Effect.void
+              : pipe(
+                  Effect.forEach(
+                    changes,
+                    (change) =>
+                      pipe(
+                        this.#txHistoryPermits.withPermits(1)(
+                          pipe(
+                            this.#v2Context.transactionHistoryService.getTransactionDetails(change.source),
+                            Effect.flatMap((metadata) =>
+                              this.#v2Context.transactionHistoryService.put(change, metadata, protocolVersion),
+                            ),
+                          ),
+                        ),
+                        Effect.catchAllCause((cause) =>
+                          // A sustained indexer outage (longer than getTransactionDetails' retry window) still lands
+                          // here. applyUpdate has already advanced appliedIndex, so this change.source won't be
+                          // re-processed — the shielded section is permanently lost. Surface that as a structured
+                          // error carrying the tx hash, not a silent Console.error defect.
+                          Effect.logError(cause, `Failed to record shielded tx-history section for ${change.source}`),
+                        ),
+                      ),
+                    // `concurrency` only bounds fiber creation within this one batch; the real cap on simultaneous
+                    // indexer queries is the variant-wide semaphore acquired around each lookup above.
+                    { discard: true, concurrency: 8 },
+                  ),
+                  Effect.forkScoped,
+                ),
+          ),
+          Effect.provideService(Scope.Scope, this.#scope),
         ),
       ),
       Stream.tapError((error) => Console.error(error)),
